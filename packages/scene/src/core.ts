@@ -248,7 +248,7 @@ export function bindBody(o: Object3D, b: BoundBody): void {
       if (b.epoch !== physicsEpoch) pullPose(b, p, q);
       if (b.euler) {
         b.euler = false;
-        r.setFromQuaternion(q, false);
+        r.setFromQuaternion(q, undefined, false);
       }
       return r;
     },
@@ -350,7 +350,7 @@ function rotationChanged(this: Euler): void {
 function quaternionChanged(this: Quaternion): void {
   const o = this._owner?.deref() as Object3D | undefined;
   if (!o) return;
-  o.rotation.setFromQuaternion(this, false);
+  o.rotation.setFromQuaternion(this, undefined, false);
   touched(o);
 }
 
@@ -706,6 +706,8 @@ export class Object3D {
       (this as unknown as Record<string, unknown>)[k] = v instanceof Color || v instanceof Vector3 || v instanceof Vector2 ? v.clone() : v;
     }
     this.position.copy(source.position);
+    // The order first (three.js): the quaternion then sets the rotation's angles in the source's order.
+    this.rotation.order = source.rotation.order;
     this.quaternion.copy(source.quaternion);
     this.scale.copy(source.scale);
     this.up.copy(source.up);

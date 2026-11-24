@@ -331,25 +331,56 @@ export class Euler {
     this._onChange();
     return this;
   }
-  setFromQuaternion(q: Quaternion, notify = true): this {
-    const m = new Matrix4().makeRotationFromQuaternion(q);
+  /**
+   * The angles of a pure rotation matrix (the upper 3x3, unscaled) in `order`, as three.js has it. `update` false: the
+   * object whose rotation this is is not told (the quaternion it came from is already its own).
+   */
+  setFromRotationMatrix(m: Matrix4, order: EulerOrder = this._order, update = true): this {
     const te = m.elements;
     const clamp = (v: number) => Math.min(1, Math.max(-1, v));
     const m11 = te[0], m12 = te[4], m13 = te[8];
-    const m22 = te[5], m23 = te[9];
-    const m32 = te[6], m33 = te[10];
-    // Only XYZ is needed for the rotation<->quaternion sync; other orders go through Quaternion.setFromEuler.
-    this._y = Math.asin(clamp(m13));
-    if (Math.abs(m13) < 0.9999999) {
-      this._x = Math.atan2(-m23, m33);
-      this._z = Math.atan2(-m12, m11);
-    } else {
-      this._x = Math.atan2(m32, m22);
-      this._z = 0;
+    const m21 = te[1], m22 = te[5], m23 = te[9];
+    const m31 = te[2], m32 = te[6], m33 = te[10];
+    const ok = (v: number) => Math.abs(v) < 0.9999999;
+    switch (order) {
+      case "XYZ":
+        this._y = Math.asin(clamp(m13));
+        if (ok(m13)) [this._x, this._z] = [Math.atan2(-m23, m33), Math.atan2(-m12, m11)];
+        else [this._x, this._z] = [Math.atan2(m32, m22), 0];
+        break;
+      case "YXZ":
+        this._x = Math.asin(-clamp(m23));
+        if (ok(m23)) [this._y, this._z] = [Math.atan2(m13, m33), Math.atan2(m21, m22)];
+        else [this._y, this._z] = [Math.atan2(-m31, m11), 0];
+        break;
+      case "ZXY":
+        this._x = Math.asin(clamp(m32));
+        if (ok(m32)) [this._y, this._z] = [Math.atan2(-m31, m33), Math.atan2(-m12, m22)];
+        else [this._y, this._z] = [0, Math.atan2(m21, m11)];
+        break;
+      case "ZYX":
+        this._y = Math.asin(-clamp(m31));
+        if (ok(m31)) [this._x, this._z] = [Math.atan2(m32, m33), Math.atan2(m21, m11)];
+        else [this._x, this._z] = [0, Math.atan2(-m12, m22)];
+        break;
+      case "YZX":
+        this._z = Math.asin(clamp(m21));
+        if (ok(m21)) [this._x, this._y] = [Math.atan2(-m23, m22), Math.atan2(-m31, m11)];
+        else [this._x, this._y] = [0, Math.atan2(m13, m33)];
+        break;
+      case "XZY":
+        this._z = Math.asin(-clamp(m12));
+        if (ok(m12)) [this._x, this._y] = [Math.atan2(m32, m22), Math.atan2(m13, m11)];
+        else [this._x, this._y] = [Math.atan2(-m23, m33), 0];
+        break;
     }
-    this._order = "XYZ";
-    if (notify) this._onChange();
+    this._order = order;
+    if (update) this._onChange();
     return this;
+  }
+  /** The angles of a unit quaternion in `order` (default: the rotation's own, which it keeps), as three.js has it. */
+  setFromQuaternion(q: Quaternion, order: EulerOrder = this._order, update = true): this {
+    return this.setFromRotationMatrix(new Matrix4().makeRotationFromQuaternion(q), order, update);
   }
 }
 
