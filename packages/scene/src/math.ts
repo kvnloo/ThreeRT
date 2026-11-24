@@ -872,6 +872,88 @@ export class Sphere {
   }
 }
 
+/** A plane (three.js Plane): `normal . p + constant = 0`; `normal` unit length for distances. */
+export class Plane {
+  readonly isPlane = true;
+  normal: Vector3;
+  constant: number;
+  constructor(normal = new Vector3(1, 0, 0), constant = 0) {
+    this.normal = normal;
+    this.constant = constant;
+  }
+  set(normal: Vector3, constant: number): this {
+    this.normal.copy(normal);
+    this.constant = constant;
+    return this;
+  }
+  setComponents(x: number, y: number, z: number, w: number): this {
+    this.normal.set(x, y, z);
+    this.constant = w;
+    return this;
+  }
+  setFromNormalAndCoplanarPoint(normal: Vector3, point: Vector3): this {
+    this.normal.copy(normal);
+    this.constant = -point.dot(this.normal);
+    return this;
+  }
+  /** The plane through `a`, `b`, `c`, facing the side they wind counter-clockwise on (three.js). */
+  setFromCoplanarPoints(a: Vector3, b: Vector3, c: Vector3): this {
+    const n = new Vector3().subVectors(c, b).cross(new Vector3().subVectors(a, b)).normalize();
+    return this.setFromNormalAndCoplanarPoint(n, a);
+  }
+  copy(plane: Plane): this {
+    return this.set(plane.normal, plane.constant);
+  }
+  clone(): Plane {
+    return new Plane().copy(this);
+  }
+  normalize(): this {
+    const inv = 1 / this.normal.length();
+    this.normal.multiplyScalar(inv);
+    this.constant *= inv;
+    return this;
+  }
+  negate(): this {
+    this.constant *= -1;
+    this.normal.multiplyScalar(-1);
+    return this;
+  }
+  /** Signed: positive on the side the normal faces. */
+  distanceToPoint(point: Vector3): number {
+    return this.normal.dot(point) + this.constant;
+  }
+  distanceToSphere(sphere: Sphere): number {
+    return this.distanceToPoint(sphere.center) - sphere.radius;
+  }
+  projectPoint(point: Vector3, target = new Vector3()): Vector3 {
+    return target.copy(point).addScaledVector(this.normal, -this.distanceToPoint(point));
+  }
+  coplanarPoint(target = new Vector3()): Vector3 {
+    return target.copy(this.normal).multiplyScalar(-this.constant);
+  }
+  /** The plane moved by `m`: its normal by the inverse transpose of `m`'s upper 3x3 (three.js's normal matrix). */
+  applyMatrix4(m: Matrix4): this {
+    const e = m.elements;
+    const a0 = new Vector3(e[0], e[1], e[2]), a1 = new Vector3(e[4], e[5], e[6]), a2 = new Vector3(e[8], e[9], e[10]);
+    const c0 = new Vector3().crossVectors(a1, a2), c1 = new Vector3().crossVectors(a2, a0), c2 = new Vector3().crossVectors(a0, a1);
+    const det = a0.dot(c0);
+    const point = this.coplanarPoint().applyMatrix4(m);
+    const { x, y, z } = this.normal;
+    if (det === 0) this.normal.set(0, 0, 0);
+    else this.normal.set(0, 0, 0).addScaledVector(c0, x / det).addScaledVector(c1, y / det).addScaledVector(c2, z / det).normalize();
+    this.constant = -point.dot(this.normal);
+    return this;
+  }
+  translate(offset: Vector3): this {
+    this.constant -= offset.dot(this.normal);
+    return this;
+  }
+  equals(plane: Plane): boolean {
+    const a = this.normal, b = plane.normal;
+    return a.x === b.x && a.y === b.y && a.z === b.z && plane.constant === this.constant;
+  }
+}
+
 /** A ray (three.js Ray): origin and unit direction; the Raycaster's tests. */
 export class Ray {
   origin: Vector3;
@@ -892,6 +974,23 @@ export class Ray {
     this.origin.applyMatrix4(m);
     this.direction.transformDirection(m);
     return this;
+  }
+  /** The ray parameter where it meets `plane` (0 when the ray lies in it), or null (three.js). */
+  distanceToPlane(plane: Plane): number | null {
+    const denominator = plane.normal.dot(this.direction);
+    if (denominator === 0) return plane.distanceToPoint(this.origin) === 0 ? 0 : null;
+    const t = -(this.origin.dot(plane.normal) + plane.constant) / denominator;
+    return t >= 0 ? t : null;
+  }
+  /** The point where the ray meets `plane`, or null (three.js). */
+  intersectPlane(plane: Plane, target = new Vector3()): Vector3 | null {
+    const t = this.distanceToPlane(plane);
+    return t === null ? null : this.at(t, target);
+  }
+  intersectsPlane(plane: Plane): boolean {
+    const d = plane.distanceToPoint(this.origin);
+    if (d === 0) return true;
+    return plane.normal.dot(this.direction) * d < 0;
   }
   /** The ray parameter where it enters `b` (0 inside), or null. */
   intersectBox(b: Box3): number | null {
