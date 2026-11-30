@@ -1,0 +1,4 @@
+owner: tek, ThreeRT contribution lane (Kevin, 2026-11-23/24: "become a top contributor", "keep working thru next contributions").
+what: shared upstream clone of meshy-dev/ThreeRT (main, clean, nothing unpushed on HEAD) + the one npm install (node_modules) that every swarm worktree symlinks; remotes origin=meshy-dev, fork=kvnloo. Local swarm/* branches are copies of pushed fork branches / merged or folded PRs.
+who continues: next ThreeRT agent rounds launched from ~/.hermes/profiles/tek/workspace/oss-kitchen/threert/agents/*.sh (worktrees are added off this clone).
+remove when: the ThreeRT lane is paused; rebuild = git clone --filter=blob:none https://github.com/meshy-dev/ThreeRT base && npm install (~5 min, ~500 MB). cargo-home next to it is cargo's dependency cache (regenerable).
