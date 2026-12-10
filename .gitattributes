@@ -1,0 +1,4 @@
+# include_str! tests match multi-line snippets of these sources, so a CRLF checkout
+# (Git for Windows defaults to core.autocrlf=true) must not change them.
+*.wgsl text eol=lf
+*.ts text eol=lf
